@@ -23,7 +23,14 @@ logger = get_logger(__name__)
 
 _EMAIL_RE = re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}")
 _PHONE_RE = re.compile(r"(?:\+?\d[\d\s().\-]{6,18}\d)")
-_DATE_RE = re.compile(r"\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},?\s+\d{4})\b", re.I)
+_DATE_RE = re.compile(
+    r"\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|"
+    r"(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},?\s+\d{4}|"
+    r"(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{4})\b",
+    re.I,
+)
+_PAGE_MARKER_RE = re.compile(r"^---\s*Page\s+\d+\s*---$", re.I)
+_URL_RE = re.compile(r"\b(?:https?://)?(?:www\.)?(?:linkedin\.com/in/|github\.com/)[A-Za-z0-9_.\-/]+", re.I)
 _INV_RE = re.compile(r"\b(INV[-_/]?\d{3,}[A-Z0-9\-]*)\b", re.I)
 _REF_RE = re.compile(r"\b((?:REF|CNT|PO|CASE|LEG|RPT)[-_/]?\d{2,}[A-Z0-9\-]*)\b", re.I)
 _AMT_RE = re.compile(r"\b(?:USD|INR|EUR|GBP|\$|₹)\s?[\d,]+(?:\.\d{2})?\b", re.I)
@@ -54,16 +61,37 @@ def extract_fields_offline_fallback(doc: ExtractedDocument) -> AIExtractionResul
     phones = _dedupe([p for p in _PHONE_RE.findall(text) if 7 <= len(re.sub(r"\D", "", p)) <= 15])
     inv = _INV_RE.findall(text)
     amounts = _dedupe(_AMT_RE.findall(text))
-    names = _dedupe([m.group(1).split("|")[0].strip() for ln in text.splitlines() if (m := _LABEL_RE.match(ln)) and 2 <= len(m.group(1).strip()) <= 80])
-    lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
-    key_info = {k: v for k, v in (("detected_amounts", ", ".join(amounts[:4])), ("invoice_number", inv[0].upper() if inv else "")) if v}
+    lines = [ln.strip() for ln in text.splitlines() if ln.strip() and not _PAGE_MARKER_RE.match(ln.strip())]
+
+    names = _dedupe([m.group(1).split("|")[0].strip() for ln in lines if (m := _LABEL_RE.match(ln)) and 2 <= len(m.group(1).strip()) <= 80])
+    # Fallback for resumes/letters where the first line is a standalone name (e.g., "MEHAK" or "Alex Rivera")
+    if not names and lines:
+        first = lines[0]
+        if re.match(r"^[A-Za-z][A-Za-z .'\-]{1,40}$", first) and not any(
+            kw in first.lower() for kw in ("invoice", "contract", "agreement", "legal", "notice", "report", "summary", "resume", "curriculum")
+        ):
+            names = [first.title() if first.isupper() else first]
+
+    urls = _dedupe(_URL_RE.findall(text))
+    key_info = {
+        k: v
+        for k, v in (
+            ("detected_amounts", ", ".join(amounts[:4])),
+            ("invoice_number", inv[0].upper() if inv else ""),
+            ("profiles", ", ".join(urls[:3])),
+        )
+        if v
+    }
+
+    doc_type = "Resume" if any(kw in text.lower() for kw in ("summary", "experience", "education", "skills", "certifications")) else (lines[0][:60] if lines else None)
+    summary = " ".join(lines[:3])[:240] or None
 
     return AIExtractionResult(
         doc.document_id, "offline_fallback",
         ExtractedFields(
-            document_type=lines[0][:60] if lines else None, names=names, emails=emails, phone_numbers=phones,
-            important_dates=_dedupe(_DATE_RE.findall(text)), reference_numbers=_dedupe([r.upper() for r in _REF_RE.findall(text)]),
-            invoice_number=inv[0].upper() if inv else None, key_information=key_info, summary=" ".join(lines[:2])[:240] or None,
+            document_type=doc_type, names=names, emails=emails, phone_numbers=phones,
+            important_dates=_dedupe(_DATE_RE.findall(text))[:8], reference_numbers=_dedupe([r.upper() for r in _REF_RE.findall(text)]),
+            invoice_number=inv[0].upper() if inv else None, key_information=key_info, summary=summary,
         ),
         model_used="regex-fallback",
     )

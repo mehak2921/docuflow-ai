@@ -35,7 +35,7 @@ _CATEGORY_ALIASES: dict[str, DocumentCategory] = {
 
 _RULE_KEYWORDS: dict[DocumentCategory, tuple[str, ...]] = {
     DocumentCategory.INVOICES: ("invoice", "bill to", "amount due", "subtotal", "tax invoice", "inv-", "payment terms"),
-    DocumentCategory.RESUMES: ("curriculum vitae", "resume", "work experience", "education", "technical skills", "certifications"),
+    DocumentCategory.RESUMES: ("curriculum vitae", "resume", "work experience", "experience", "education", "technical skills", "skills", "certifications", "linkedin", "github", "portfolio", "cgpa"),
     DocumentCategory.CONTRACTS: ("agreement", "parties agree", "terms and conditions", "effective date", "indemnification", "non-disclosure"),
     DocumentCategory.LEGAL_NOTICES: ("legal notice", "cease and desist", "hereby notified", "summons", "pursuant to", "demand letter", "attorney"),
     DocumentCategory.REPORTS: ("executive summary", "quarterly report", "annual report", "findings", "methodology", "conclusion", "audit report"),

@@ -156,13 +156,27 @@ class OpenAIClientBase:
         target = model or self.model
         retries = self.max_retries if max_retries is None else max_retries
 
-        def _invoke() -> Any:
-            return api.chat.completions.create(
-                model=target, temperature=0.0, response_format={"type": "json_object"},
-                messages=[{"role": "system", "content": system_prompt}, {"role": "user", "content": user_prompt}],
-            )
+        def _invoke(use_json_mode: bool = True) -> Any:
+            kwargs: dict[str, Any] = {
+                "model": target,
+                "temperature": 0.0,
+                "messages": [
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": user_prompt},
+                ],
+            }
+            if use_json_mode:
+                kwargs["response_format"] = {"type": "json_object"}
+            return api.chat.completions.create(**kwargs)
 
-        resp, attempts = self.call_with_retries(_invoke, max_retries=retries, sleep_fn=sleep_fn)
+        try:
+            resp, attempts = self.call_with_retries(lambda: _invoke(True), max_retries=retries, sleep_fn=sleep_fn)
+        except OpenAIProcessingError as exc:
+            # Some OpenRouter free models reject `response_format=json_object`; retry without it
+            if exc.code == "BAD_REQUEST":
+                resp, attempts = self.call_with_retries(lambda: _invoke(False), max_retries=retries, sleep_fn=sleep_fn)
+            else:
+                raise
         payload = self.parse_json(resp.choices[0].message.content)
         usage = getattr(resp, "usage", None)
         p_tok = int(getattr(usage, "prompt_tokens", 0) or 0)
