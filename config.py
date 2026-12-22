@@ -39,7 +39,7 @@ class AppConfig:
 
     openai_api_key: str = os.getenv("OPENAI_API_KEY", "")
     openai_base_url: str = os.getenv("OPENAI_BASE_URL", "https://openrouter.ai/api/v1")
-    openai_model: str = os.getenv("OPENAI_MODEL", "nvidia/nemotron-3.5-super-vl:free")
+    openai_model: str = os.getenv("OPENAI_MODEL", "openrouter/free")
     openai_max_retries: int = _env_int("OPENAI_MAX_RETRIES", 3)
     openai_timeout_seconds: int = _env_int("OPENAI_TIMEOUT_SECONDS", 30)
     openai_max_input_chars: int = _env_int("OPENAI_MAX_INPUT_CHARS", 12000)
