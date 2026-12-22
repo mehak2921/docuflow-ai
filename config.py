@@ -38,6 +38,7 @@ class AppConfig:
     max_batch_files: int = _env_int("MAX_BATCH_FILES", 50)
 
     openai_api_key: str = os.getenv("OPENAI_API_KEY", "")
+    openai_base_url: str = os.getenv("OPENAI_BASE_URL", "")
     openai_model: str = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
     openai_max_retries: int = _env_int("OPENAI_MAX_RETRIES", 3)
     openai_timeout_seconds: int = _env_int("OPENAI_TIMEOUT_SECONDS", 30)

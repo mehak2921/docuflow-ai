@@ -89,13 +89,14 @@ class OpenAIClientBase:
         self.client = client
 
     @staticmethod
-    def build_client(api_key: str | None = None) -> Any:
+    def build_client(api_key: str | None = None, base_url: str | None = None) -> Any:
         if OpenAI is None:
             raise OpenAIProcessingError("MISSING_OPENAI_SDK", "Install the `openai` package.")
         key = (api_key if api_key is not None else CONFIG.openai_api_key).strip()
         if not key or key.startswith("your_openai_api_key"):
             raise OpenAIProcessingError("MISSING_API_KEY", "OPENAI_API_KEY is missing in `.env`.")
-        return OpenAI(api_key=key, timeout=CONFIG.openai_timeout_seconds, max_retries=0)
+        resolved_base = (base_url if base_url is not None else CONFIG.openai_base_url).strip() or None
+        return OpenAI(api_key=key, base_url=resolved_base, timeout=CONFIG.openai_timeout_seconds, max_retries=0)
 
     def get_client(self, override: Any | None = None) -> Any:
         if override is not None:
