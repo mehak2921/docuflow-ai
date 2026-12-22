@@ -22,6 +22,8 @@ import {
   XCircle,
 } from "lucide-react";
 import {
+  clearAllHistory,
+  deleteDocument,
   fetchDocumentDetails,
   fetchHealth,
   fetchHistory,
@@ -874,11 +876,33 @@ export default function App() {
                   </span>
                 </div>
                 {history.items?.length > 0 && (
-                  <a href="/api/history/excel" className="btn btn-success" download style={{ padding: "5px 12px", fontSize: "12.5px" }}>
-                    <FileSpreadsheet size={14} />
-                    <span>Export History (Excel)</span>
-                    <Download size={13} />
-                  </a>
+                  <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                    <a href="/api/history/excel" className="btn btn-success" download style={{ padding: "5px 12px", fontSize: "12.5px" }}>
+                      <FileSpreadsheet size={14} />
+                      <span>Export History (Excel)</span>
+                      <Download size={13} />
+                    </a>
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      style={{ padding: "5px 12px", fontSize: "12.5px", color: "#dc2626", borderColor: "#fecaca" }}
+                      onClick={async () => {
+                        if (!window.confirm("Delete ALL stored history records permanently?")) return;
+                        try {
+                          await clearAllHistory();
+                          setHistory((prev) => ({ ...prev, items: [] }));
+                          setResult(null);
+                          setSelectedRecord(null);
+                          setNotice("All stored history deleted.");
+                        } catch (err) {
+                          setError(err.message || "Failed to clear history.");
+                        }
+                      }}
+                    >
+                      <Trash2 size={14} />
+                      <span>Clear All</span>
+                    </button>
+                  </div>
                 )}
               </div>
               {!history.items?.length ? (
@@ -935,7 +959,32 @@ export default function App() {
                         <td>{item.duplicate_status}</td>
                         <td className="mono small-text muted">{item.processed_at}</td>
                         <td>
-                          <Eye size={16} className="muted" />
+                          <div style={{ display: "flex", alignItems: "center", gap: "4px" }}>
+                            <Eye size={16} className="muted" />
+                            <button
+                              type="button"
+                              className="btn-icon"
+                              title="Delete document"
+                              style={{ color: "#dc2626" }}
+                              onClick={async (e) => {
+                                e.stopPropagation();
+                                if (!window.confirm(`Delete "${item.filename}"?`)) return;
+                                try {
+                                  await deleteDocument(item.document_id);
+                                  setHistory((prev) => ({
+                                    ...prev,
+                                    items: prev.items.filter((x) => x.document_id !== item.document_id),
+                                  }));
+                                  if (selectedRecord?.document_id === item.document_id) setSelectedRecord(null);
+                                  setNotice(`Deleted ${item.filename}.`);
+                                } catch (err) {
+                                  setError(err.message || "Failed to delete document.");
+                                }
+                              }}
+                            >
+                              <Trash2 size={15} />
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))}

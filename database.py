@@ -284,3 +284,29 @@ class MySQLRepository:
             }
         except Exception:
             return None
+
+    def delete_document(self, document_id: str) -> bool:
+        if not self.health_check().available:
+            return False
+        try:
+            with self._connection() as (conn, cur):
+                for table in ("validation_errors", "extracted_data", "documents"):
+                    cur.execute(f"DELETE FROM {table} WHERE document_id = %s", (document_id,))
+                conn.commit()
+            return True
+        except Exception as exc:
+            logger.warning("MySQL delete failed reason=%s", type(exc).__name__)
+            return False
+
+    def clear_all_documents(self) -> bool:
+        if not self.health_check().available:
+            return False
+        try:
+            with self._connection() as (conn, cur):
+                for table in ("validation_errors", "extracted_data", "documents", "processing_batches"):
+                    cur.execute(f"DELETE FROM {table}")
+                conn.commit()
+            return True
+        except Exception as exc:
+            logger.warning("MySQL clear failed reason=%s", type(exc).__name__)
+            return False

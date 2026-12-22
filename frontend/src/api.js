@@ -68,3 +68,17 @@ export function getDocumentFileUrl(documentId, filename) {
   const q = filename ? `?filename=${encodeURIComponent(filename)}` : "";
   return `${API_BASE}/api/documents/${encodeURIComponent(documentId)}/file${q}`;
 }
+
+export async function deleteDocument(documentId) {
+  const res = await fetch(`${API_BASE}/api/documents/${encodeURIComponent(documentId)}`, {
+    method: "DELETE",
+  });
+  return parseJsonOrThrow(res);
+}
+
+export async function clearAllHistory() {
+  const res = await fetch(`${API_BASE}/api/history`, {
+    method: "DELETE",
+  });
+  return parseJsonOrThrow(res);
+}

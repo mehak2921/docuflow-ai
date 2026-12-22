@@ -41,23 +41,6 @@ class DocumentAPI:
         self.report_paths: dict[str, Path] = {}
         self.history: deque[dict[str, Any]] = deque(maxlen=100)
 
-    async def get_document_details(self, req: Request) -> JSONResponse:
-        doc_id = Path(req.path_params["document_id"]).name
-        details = self.repo.get_document_details(doc_id)
-        if details is None:
-            return JSONResponse({"detail": f"Document '{doc_id}' not found."}, status_code=404)
-        return JSONResponse(details)
-
-    async def view_document_file(self, req: Request):
-        doc_id = Path(req.path_params["document_id"]).name
-        filename = Path(req.query_params.get("filename", "")).name
-
-        matches = list(CONFIG.upload_dir.glob(f"{doc_id}.*"))
-        target = matches[0] if matches else (CONFIG.sample_dir / filename if filename else None)
-        if target is None or not target.is_file():
-            return JSONResponse({"detail": "Original file preview not available."}, status_code=404)
-        return FileResponse(str(target), content_disposition_type="inline")
-
     @staticmethod
     def _bool_param(val: Any, default: bool = True) -> bool:
         return default if val is None else str(val).strip().lower() in ("1", "true", "yes", "on")
@@ -196,6 +179,29 @@ class DocumentAPI:
             return JSONResponse({"detail": "Original file preview not available."}, status_code=404)
         return FileResponse(str(target), content_disposition_type="inline")
 
+    async def delete_document(self, req: Request) -> JSONResponse:
+        doc_id = Path(req.path_params["document_id"]).name
+        self.repo.delete_document(doc_id)
+        self.history = deque((item for item in self.history if item.get("document_id") != doc_id), maxlen=100)
+        for path in CONFIG.upload_dir.glob(f"{doc_id}.*"):
+            try:
+                path.unlink()
+            except OSError:
+                pass
+        return JSONResponse({"deleted": True, "document_id": doc_id})
+
+    async def clear_history(self, _req: Request) -> JSONResponse:
+        self.repo.clear_all_documents()
+        self.history.clear()
+        self.report_paths.clear()
+        for path in CONFIG.upload_dir.iterdir():
+            if path.is_file() and path.name != ".gitkeep":
+                try:
+                    path.unlink()
+                except OSError:
+                    pass
+        return JSONResponse({"cleared": True})
+
     @staticmethod
     async def serve_spa(req: Request):
         full_path = req.path_params.get("full_path", "")
@@ -218,8 +224,10 @@ routes: list[Any] = [
     Route("/api/process-samples", api.process_samples, methods=["POST"]),
     Route("/api/reports/{batch_id}/excel", api.download_excel, methods=["GET"]),
     Route("/api/history", api.get_history, methods=["GET"]),
+    Route("/api/history", api.clear_history, methods=["DELETE"]),
     Route("/api/history/excel", api.export_history_excel, methods=["GET"]),
     Route("/api/documents/{document_id}", api.get_document_details, methods=["GET"]),
+    Route("/api/documents/{document_id}", api.delete_document, methods=["DELETE"]),
     Route("/api/documents/{document_id}/file", api.view_document_file, methods=["GET"]),
 ]
 if (FRONTEND_DIST / "assets").is_dir():
