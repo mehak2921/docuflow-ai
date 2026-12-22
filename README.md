@@ -1,8 +1,13 @@
 # DocuFlow AI — Universal Document Processing & Automation System
 
-An industry-oriented, modular Python + FastAPI + **React** full-stack application that ingests multi-format documents, runs direct extraction and **Tesseract OCR**, extracts structured JSON using the **OpenAI API**, classifies documents, validates data quality, stores results in **MySQL**, and generates formatted **4-sheet Excel reports**.
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-Render-2563EB?style=for-the-badge)](https://docuflow-ai-0ktf.onrender.com)
+[![Python](https://img.shields.io/badge/Python-3.10+-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
+[![React](https://img.shields.io/badge/React-18-61DAFB?style=for-the-badge&logo=react&logoColor=0F172A)](https://react.dev/)
+[![MySQL / TiDB](https://img.shields.io/badge/TiDB%20Cloud-MySQL%20Compatible-E30C34?style=for-the-badge&logo=mysql&logoColor=white)](https://tidbcloud.com/)
 
-Designed to showcase Python automation, OCR pipelines, structured LLM extraction, data quality assurance, database design, REST APIs, and modern React dashboard engineering.
+An industry-oriented, **OOP-structured** full-stack application that ingests multi-format documents, runs direct extraction and **Tesseract OCR**, extracts structured JSON using **OpenAI / OpenRouter** (with automatic regex/rule fallback), classifies documents, validates data quality, stores records in **TiDB Cloud Serverless (MySQL)**, and generates styled **4-sheet Excel reports** — all through a **mobile-friendly React dashboard**.
+
+**Live App:** [https://docuflow-ai-0ktf.onrender.com](https://docuflow-ai-0ktf.onrender.com)
 
 ---
 
@@ -10,123 +15,75 @@ Designed to showcase Python automation, OCR pipelines, structured LLM extraction
 
 ```mermaid
 flowchart LR
-    UI["React + Vite Dashboard\n(frontend/)"] <-->|REST / JSON & XLSX| API["Starlette ASGI API\n(app.py)"]
-    API --> P["Pipeline Orchestrator\n(pipeline.py)"]
-    P --> M1["document_loader.py\n(Format, Size, Magic Bytes, SHA-256)"]
-    M1 --> M2["pdf_extractor.py\n(PyMuPDF / DOCX / TXT)"]
+    UI["React + Vite Dashboard\n(Mobile-Friendly UI)"] <-->|REST / JSON & XLSX| API["Starlette ASGI API\n(app.py)"]
+    API --> P["DocumentPipeline Façade\n(pipeline.py)"]
+    P --> M1["DocumentLoader\n(Format, Size, Magic Bytes, SHA-256)"]
+    M1 --> M2["DocumentExtractor\n(PyMuPDF / DOCX / TXT)"]
     M2 --> D{"Scanned PDF\nor Image?"}
-    D -- Yes --> M2B["ocr_processor.py\n(Tesseract / OCRmyPDF)"]
+    D -- Yes --> M2B["OCRProcessor\n(Tesseract OCR / OCRmyPDF)"]
     D -- No --> TXT["Normalized Text"]
     M2B --> TXT
-    TXT --> M3["openai_extractor.py\n(Structured JSON + Grounding)"]
-    M3 --> M4["document_classifier.py\n(6 Categories)"]
-    M4 --> M5["data_validator.py\n(Regex QA + Duplicate Records)"]
-    M5 --> M6A["database.py\n(MySQL)"]
-    M5 --> M6B["excel_report.py\n(4-Sheet OpenPyXL Report)"]
+    TXT --> M3["OpenAIExtractor\n(OpenRouter / OpenAI JSON + Grounding)"]
+    M3 --> M4["DocumentClassifier\n(6 Categories)"]
+    M4 --> M5["DataValidator\n(Regex QA + Duplicate Records)"]
+    M5 --> M6A["MySQLRepository\n(TiDB Cloud Serverless + TLS)"]
+    M5 --> M6B["ExcelReportBuilder\n(4-Sheet OpenPyXL Report)"]
 ```
 
 ---
 
 ## Key Features
 
-- **Multi-Format Upload & Batch Processing**: `.pdf`, scanned `.pdf`, `.docx`, `.txt`, `.jpg`, `.jpeg`, `.png` with extension allowlists, size limits, magic-byte/CRC corruption checks, and path-traversal protection.
-- **Hybrid Extraction & Automatic OCR**: Extracts digital PDFs directly via PyMuPDF, detects scanned pages **page-by-page** (mixed PDF support), preprocesses images with Pillow, runs Tesseract OCR with word-level confidence scoring, and supports optional `OCRmyPDF` searchable PDF output.
-- **OpenAI Structured JSON Extraction**: Uses `temperature=0.0`, null defaults for missing values, head+tail truncation to minimize token spend, exponential-backoff retries on rate limits/timeouts, and post-extraction grounding checks to flag hallucinations.
-- **Document Classification**: Automatically categorizes into `Invoices`, `Resumes`, `Contracts`, `Legal notices`, `Reports`, and `Other documents` (reusing summaries to save tokens).
-- **Data Validation & Duplicate QA**: Email/phone regex validation, category-aware missing-field checks, exact SHA-256 file duplicate detection, semantic business-record duplicate fingerprinting, composite confidence score (`0–100`), and manual-review flagging.
-- **MySQL Persistence & Graceful Offline Mode**: Normalized schema (`processing_batches`, `documents`, `extracted_data`, `validation_errors`) with parameterized queries and automatic offline degradation if MySQL isn't running.
-- **Automated 4-Sheet Excel Report**: Generates styled `.xlsx` workbooks with:
-  1. `Extracted Data`
-  2. `Validation Errors`
-  3. `Duplicate Records`
-  4. `Processing Summary` (with KPI metrics, breakdowns, and embedded BarChart)
-- **Modern React Dashboard**: Drag-and-drop multi-file uploader, live health pills (Tesseract, OpenAI, MySQL), one-click Sample Demo runner, KPI cards, category distribution bars, searchable/filterable tables, detail slide-over drawer, and Excel download button.
+- **Multi-Format Batch Upload**: Supports `.pdf`, scanned `.pdf`, `.docx`, `.txt`, `.jpg`, `.jpeg`, and `.png` with extension allowlists, size limits (10 MB), magic-byte/ZIP CRC integrity checks, and path-traversal protection.
+- **Hybrid Extraction & Automatic OCR**: Extracts digital PDFs directly via PyMuPDF, reads Word paragraphs **and tables** via `python-docx`, detects scanned PDF pages **page-by-page**, preprocesses images with Pillow, and runs **Tesseract OCR** with word-level confidence scoring.
+- **AI Structured Extraction (OpenAI / OpenRouter)**: Uses `OPENAI_BASE_URL` (defaults to OpenRouter `openrouter/free`, also works with OpenAI, Groq, or Gemini) with `temperature=0.0`, null defaults, head+tail truncation, exponential-backoff retries, JSON-mode fallback, and grounding checks. Automatically falls back to regex/rule extraction if the API is rate-limited or unavailable.
+- **Document Classification**: Categorizes into `Invoices`, `Resumes`, `Contracts`, `Legal notices`, `Reports`, and `Other documents`.
+- **Quality Assurance & Duplicate Detection**: Email/phone regex validation, category-aware missing-field rules, exact **SHA-256 file duplicates**, semantic **business-record duplicates** (e.g., matching invoice numbers across scans), composite QA score (`0–100`), and manual-review flagging.
+- **Cloud MySQL Persistence (TiDB Cloud Serverless)**: Normalized 4-table schema (`processing_batches`, `documents`, `extracted_data`, `validation_errors`) using TLS/SSL (`certifi`) and parameterized `%s` queries, with graceful offline fallback.
+- **Automated Excel Reporting**:
+  - **Batch report**: 4 styled sheets (*Extracted Data*, *Validation Errors*, *Duplicate Records*, *Processing Summary* with KPIs & embedded `BarChart`).
+  - **History export**: One-click `Export History (Excel)` (`docuflow_history.xlsx`) directly from TiDB Cloud / MySQL.
+- **Modern Mobile-Friendly React Dashboard**: 2-column upload workspace, live health pills (*Tesseract OCR*, *OpenAI API*, *MySQL*), always-visible KPI strip, 2×2 mobile tab grid, searchable/filterable tables, full detail slide-over drawer, **View File** inline preview, per-row **Delete**, and **Clear All** history.
 
 ---
 
 ## Project Structure
 
 ```text
-pdf_auto/
-├── config.py                     # Env settings & privacy-safe logging
-├── document_loader.py            # Module 1: upload, integrity checks, SHA-256 hashing
-├── pdf_extractor.py              # Module 2A: PDF/DOCX/TXT extraction & scanned detection
-├── ocr_processor.py              # Module 2B: Tesseract OCR & optional OCRmyPDF
-├── openai_extractor.py           # Module 3: OpenAI JSON extraction & retries
-├── document_classifier.py        # Module 4: 6-category document classification
-├── data_validator.py             # Module 5: regex QA, scoring & duplicate records
-├── database.py                   # Module 6A: MySQL schema & repository
-├── excel_report.py               # Module 6B: 4-sheet OpenPyXL report generator
-├── pipeline.py                   # End-to-end orchestrator (+ offline fallback mode)
-├── app.py                        # Starlette ASGI backend API & static SPA server
-├── frontend/                     # React + Vite dashboard
+docuflow-ai/
+├── config.py                     # AppConfig & privacy-safe logging
+├── document_loader.py            # DocumentLoader (validation, SHA-256, safe storage)
+├── pdf_extractor.py              # DocumentExtractor (PDF / DOCX / TXT / Image)
+├── ocr_processor.py              # OCRProcessor (Tesseract OCR & optional OCRmyPDF)
+├── openai_extractor.py           # OpenAIClientBase & OpenAIExtractor
+├── document_classifier.py        # DocumentClassifier (inherits OpenAIClientBase)
+├── data_validator.py             # DataValidator (data-driven QA & duplicate detection)
+├── database.py                   # MySQLRepository (TiDB Cloud TLS, CRUD, history)
+├── excel_report.py               # ExcelReportBuilder (4-sheet OpenPyXL workbook)
+├── pipeline.py                   # DocumentPipeline façade + regex fallback
+├── app.py                        # DocumentAPI (Starlette ASGI + SPA hosting)
+├── schema.sql                    # Standalone MySQL / TiDB schema & sample queries
+├── Dockerfile                    # Single-container build (Node + Python + Tesseract)
+├── frontend/                     # React 18 + Vite responsive dashboard
 │   ├── src/App.jsx
 │   ├── src/api.js
 │   ├── src/components/DocumentDetailModal.jsx
 │   └── src/index.css
 ├── scripts/generate_samples.py   # Sample PDF/DOCX/TXT/PNG generator
+├── samples/                      # 7 bundled non-confidential sample documents
 ├── tests/                        # 37 automated unit & integration tests
-├── samples/                      # Bundled non-confidential sample documents
-├── outputs/                      # Generated Excel reports (sample included)
 ├── requirements.txt
 └── .env.example
 ```
 
 ---
 
-## Setup & Execution
+## OOP Design Highlights
 
-### 1. Backend Setup (Python)
-
-```powershell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-Copy-Item .env.example .env
-```
-
-Edit `.env` with your `OPENAI_API_KEY` and MySQL credentials (optional — the app includes an explicit offline regex/rule fallback and offline DB mode for demos without API keys or MySQL).
-
-Generate sample documents and a sample Excel report (already generated in `samples/` and `outputs/`):
-
-```powershell
-python scripts/generate_samples.py
-```
-
-Run the FastAPI backend:
-
-```powershell
-uvicorn app:app --reload --port 8000
-```
-
-Interactive API docs are available at `http://localhost:8000/docs`.
-
-### 2. Frontend Setup (React + Vite)
-
-```powershell
-cd frontend
-npm install
-npm run dev
-```
-
-Open `http://localhost:5173` in your browser. Vite proxies `/api/*` requests directly to FastAPI on port `8000`.
-
-### 3. Production Build (Single-Server Mode)
-
-```powershell
-cd frontend
-npm run build
-cd ..
-uvicorn app:app --port 8000
-```
-
-FastAPI automatically serves the compiled React app from `frontend/dist` at `http://localhost:8000`.
-
-### 4. Run Automated Tests
-
-```powershell
-python -m unittest discover -s tests -v
-```
+- **Inheritance**: `OpenAIExtractor` and `DocumentClassifier` inherit client setup, exponential-backoff retries, and JSON parsing from `OpenAIClientBase`.
+- **Composition**: `DocumentExtractor` composes `OCRProcessor` for scanned PDF pages and images.
+- **Façade**: `DocumentPipeline` connects all 6 modules behind a single `pipeline.run(sources)` call.
+- **Repository Pattern**: `MySQLRepository` isolates all parameterized SQL queries and TLS/SSL logic inside one class.
 
 ---
 
@@ -134,27 +91,65 @@ python -m unittest discover -s tests -v
 
 | Method | Endpoint | Description |
 |---|---|---|
-| `GET` | `/api/health` | Status of Tesseract OCR, OpenAI config, MySQL, and limits |
+| `GET` | `/api/health` | Status of Tesseract OCR, AI config, MySQL/TiDB, and limits |
 | `GET` | `/api/samples` | Lists bundled sample documents in `samples/` |
 | `POST` | `/api/process` | Uploads & processes a batch of documents (`multipart/form-data`) |
 | `POST` | `/api/process-samples` | One-click demo run over all files in `samples/` |
-| `GET` | `/api/reports/{batch_id}/excel` | Downloads the 4-sheet `.xlsx` report |
-| `GET` | `/api/history` | Fetches recent documents from MySQL or session memory |
+| `GET` | `/api/reports/{batch_id}/excel` | Downloads the 4-sheet `.xlsx` batch report |
+| `GET` | `/api/history` | Fetches recent documents from TiDB Cloud / MySQL |
+| `DELETE` | `/api/history` | Clears all stored records & uploaded previews |
+| `GET` | `/api/history/excel` | Exports full history as `docuflow_history.xlsx` |
+| `GET` | `/api/documents/{document_id}` | Returns full extracted JSON & QA issues for a document |
+| `DELETE` | `/api/documents/{document_id}` | Deletes a single document from DB & disk |
+| `GET` | `/api/documents/{document_id}/file` | Streams the original file inline for browser preview |
+
+---
+
+## Local Setup
+
+```powershell
+# 1. Backend
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+Copy-Item .env.example .env
+
+# 2. Frontend build (optional for dev hot-reload: `npm run dev`)
+cd frontend
+npm install
+npm run build
+cd ..
+
+# 3. Run single-server app
+python -m uvicorn app:app --reload --port 8000
+```
+
+Open **`http://localhost:8000`**.
+
+### Run Tests
+
+```powershell
+python -m unittest discover -s tests -v
+```
+
+---
+
+## Deployment (Render + TiDB Cloud)
+
+This repo includes a multi-stage [`Dockerfile`](Dockerfile) that builds the React frontend, installs **Tesseract OCR**, and serves everything on one port via Uvicorn.
+
+Set these environment variables in **Render → Environment**:
+- `MYSQL_HOST`, `MYSQL_PORT` (`4000`), `MYSQL_DATABASE` (`test`), `MYSQL_USER`, `MYSQL_PASSWORD`, `MYSQL_SSL` (`true`)
+- `OPENAI_API_KEY` *(your OpenRouter or OpenAI key)*
+- `OPENAI_BASE_URL` (`https://openrouter.ai/api/v1`)
+- `OPENAI_MODEL` (`openrouter/free`)
+- `TESSERACT_CMD` (`tesseract`)
 
 ---
 
 ## Security & Privacy Practices
 
-- API keys and DB passwords live strictly in `.env` (gitignored); never hardcoded.
-- Logs contain metadata only (`document_id`, format, counts, tokens, error codes) — **never** raw document text, emails, phones, or API keys.
-- Magic-byte and ZIP CRC checks validate file integrity before invoking OCR or OpenAI.
-- Parameterized SQL queries (`%s`) protect MySQL persistence against SQL injection.
-- Filenames and report IDs are sanitized to block path-traversal attacks.
-
----
-
-## Notes on Optional Dependencies
-
-- **Tesseract OCR**: Required for scanned PDFs and image extraction. Set `TESSERACT_CMD` in `.env` if it is not on your `PATH`.
-- **OCRmyPDF**: Optional enhancement for generating searchable PDFs (`pip install ocrmypdf` + Ghostscript on Windows).
-- **MySQL**: Optional during local demos; when `mysql-connector-python` and a running MySQL server are configured in `.env`, batches persist automatically and cross-batch duplicate hashing is enabled.
+- All credentials live in `.env` / Render Environment Variables — never hardcoded or committed.
+- Logs record metadata only (`document_id`, format, counts, tokens, error codes) — never raw document text or PII.
+- Magic-byte and ZIP CRC checks validate file integrity before OCR or AI calls.
+- Parameterized `%s` SQL queries prevent SQL injection; filenames and IDs are sanitized against path traversal.
