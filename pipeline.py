@@ -151,6 +151,11 @@ class DocumentPipeline:
             mode = "openai"
             client = openai_client or self.ai_extractor.build_client()
             ai_list = self.ai_extractor.extract_batch(extracted, client=client)
+            if use_offline_fallback:
+                ai_list = [
+                    extract_fields_offline_fallback(doc) if res.status == "failed" else res
+                    for doc, res in zip(extracted, ai_list)
+                ]
             ai_map = {a.document_id: a for a in ai_list}
             cls_list = self.classifier.classify_batch(extracted, ai_extractions=ai_map, client=client, fallback_to_rules=use_offline_fallback)
         elif use_offline_fallback:
